@@ -19,6 +19,10 @@ import { evidenceByDigest } from './review/evidence.js';
 import { worklist } from './review/recovery.js';
 import { archiveReceipt,verifyReceipt } from './review/receipt.js';
 import { divergent,eventHistory,frameHistory } from './review/indexes.js';
+import {
+  createProvisional, exportProvisional, listProvisional,
+  narrowProvisional, recheckProvisional, showProvisional, verifyProvisionalDocument
+} from './review/provisional.js';
 
 function writeKeyring(path) {
   mkdirSync(path,{mode:0o700});
@@ -54,6 +58,13 @@ const handlers={
   'frames':[true,['id','role'],['after','limit'],(a,db)=>frameHistory(db,a.id,a.role,a.after,a.limit)],
   'fork':[true,['id','role','seq'],[],(a,db)=>divergent(db,a.id,a.role,a.seq)],
   'finalize':[true,['id'],['now'],(a,db)=>finalize(db,a.id,a.now)],
+  'provisional-create':[true,['id','input'],['now'],(a,db)=>createProvisional(db,a.id,a.input,a.now)],
+  'provisional-narrow':[true,['id','input'],['now'],(a,db)=>narrowProvisional(db,a.id,a.input,a.now)],
+  'provisional-recheck':[true,['id','input'],['now'],(a,db)=>recheckProvisional(db,a.id,a.input,a.now)],
+  'provisional-list':[true,['id'],[],(a,db)=>listProvisional(db,a.id)],
+  'provisional-show':[true,['id','conclusion'],[],(a,db)=>showProvisional(db,a.id,a.conclusion)],
+  'provisional-export':[true,['id','conclusion'],[],(a,db)=>exportProvisional(db,a.id,a.conclusion)],
+  'provisional-verify':[false,['input','trust'],[],a=>verifyProvisionalDocument(a.input,a.trust)],
   'audit':[true,['id'],[],(a,db)=>audit(db,a.id)],
   'export':[true,['id'],[],(a,db)=>exportFinal(db,a.id)],
   'verify':[false,['input','trust'],['receipt'],a=>a.receipt?verifyReceipt(a.input,a.trust,a.receipt):verifyFinal(a.input,a.trust)]

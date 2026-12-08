@@ -34,6 +34,67 @@ const schema=`
     action TEXT NOT NULL, detail TEXT NOT NULL
   ) STRICT;
   CREATE INDEX session_log ON log(session,ordinal);
+  CREATE TABLE provisional(
+    id TEXT PRIMARY KEY,
+    session TEXT NOT NULL REFERENCES sessions(id),
+    mode TEXT NOT NULL CHECK(mode IN ('assess','narrow')),
+    parent TEXT,
+    reason TEXT,
+    note TEXT,
+    created INTEGER NOT NULL,
+    watermark_ordinal INTEGER NOT NULL,
+    watermark_hash TEXT NOT NULL,
+    document TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX provisional_session ON provisional(session,created);
+  CREATE TABLE provisional_answers(
+    conclusion TEXT NOT NULL REFERENCES provisional(id),
+    answer_digest TEXT NOT NULL,
+    decision TEXT NOT NULL,
+    included INTEGER NOT NULL,
+    detail TEXT NOT NULL,
+    PRIMARY KEY(conclusion,answer_digest)
+  ) STRICT;
+  CREATE TABLE provisional_rechecks(
+    seq INTEGER PRIMARY KEY,
+    conclusion TEXT NOT NULL REFERENCES provisional(id),
+    at INTEGER NOT NULL,
+    watermark_ordinal INTEGER NOT NULL,
+    report TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX provisional_recheck_conclusion ON provisional_rechecks(conclusion,seq);
+`;
+
+const migration406=`
+  CREATE TABLE IF NOT EXISTS provisional(
+    id TEXT PRIMARY KEY,
+    session TEXT NOT NULL REFERENCES sessions(id),
+    mode TEXT NOT NULL CHECK(mode IN ('assess','narrow')),
+    parent TEXT,
+    reason TEXT,
+    note TEXT,
+    created INTEGER NOT NULL,
+    watermark_ordinal INTEGER NOT NULL,
+    watermark_hash TEXT NOT NULL,
+    document TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS provisional_session ON provisional(session,created);
+  CREATE TABLE IF NOT EXISTS provisional_answers(
+    conclusion TEXT NOT NULL REFERENCES provisional(id),
+    answer_digest TEXT NOT NULL,
+    decision TEXT NOT NULL,
+    included INTEGER NOT NULL,
+    detail TEXT NOT NULL,
+    PRIMARY KEY(conclusion,answer_digest)
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS provisional_rechecks(
+    seq INTEGER PRIMARY KEY,
+    conclusion TEXT NOT NULL REFERENCES provisional(id),
+    at INTEGER NOT NULL,
+    watermark_ordinal INTEGER NOT NULL,
+    report TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS provisional_recheck_conclusion ON provisional_rechecks(conclusion,seq);
 `;
 
 export function atomic(db,work,queryOnly=false) {
@@ -54,12 +115,15 @@ export function connect(path) {
     database.exec('PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=5000');
     atomic(database,()=>{
       const {user_version:version}=database.prepare('PRAGMA user_version').get();
-      expect(version===0 || version===404,'database_role','文件不是此演练证据库');
+      expect(version===0 || version===404 || version===406,'database_role','文件不是此演练证据库');
       if (version===0) {
         const {n}=database.prepare("SELECT count(*) n FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'").get();
         expect(!n,'database_role','不能初始化已有数据结构');
         database.exec(schema);
-        database.exec('PRAGMA user_version=404');
+        database.exec('PRAGMA user_version=406');
+      } else if (version===404) {
+        database.exec(migration406);
+        database.exec('PRAGMA user_version=406');
       }
     });
     return database;
