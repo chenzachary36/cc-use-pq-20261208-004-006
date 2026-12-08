@@ -1,0 +1,10 @@
+{
+  "id": "yard-practice",
+  "opensAt": 1796688000000,
+  "endsAt": 1796688060000,
+  "notices": [
+    {"id": "watch-road", "cue": "attention-boundary", "display": "shown", "answer": "reviewed"},
+    {"id": "hold-wheel", "cue": "hands-on", "display": "unavailable"},
+    {"id": "last-reminder", "cue": "practice-end"}
+  ]
+}
